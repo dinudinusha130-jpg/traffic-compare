@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Java Controlled Traffic Simulation</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; padding: 20px; text-align: center; color: #333; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        
+        /* 3D Settings Panel */
+        .settings-panel {
+            background: linear-gradient(145deg, #e6e6e6, #ffffff);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 6px 6px 12px #d1d9e6, -6px -6px 12px #ffffff;
+            margin-bottom: 20px;
+            border: 2px solid #5c67f2;
+        }
+        .control-group { margin-bottom: 15px; text-align: left; }
+        .control-group label { display: block; font-weight: bold; color: #2c3e50; margin-bottom: 5px; }
+
+        input[type=range] { width: 100%; cursor: pointer; }
+        
+        .main-dashboard { display: flex; justify-content: space-around; flex-wrap: wrap; margin-top: 20px; gap: 20px; }
+        
+        /* Sim Section Styles */
+        .sim-section { background: #fdfdfd; border: 1px solid #e0e0e0; border-radius: 10px; padding: 20px; flex: 1; min-width: 280px; }
+        .sim-section h2 { margin-top: 0; color: #34495e; border-bottom: 2px solid #5c67f2; padding-bottom: 8px; }
+
+        .dashboard { display: flex; justify-content: center; gap: 30px; margin-top: 15px; }
+        .traffic-light-box { background-color: #222; width: 60px; padding: 12px; border-radius: 20px; display: flex; flex-direction: column; gap: 10px; align-items: center; margin: 10px auto; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .light { width: 35px; height: 35px; border-radius: 50%; background-color: #444; transition: all 0.2s ease; }
+        .light.red.active { background-color: #ff3333; box-shadow: 0 0 20px #ff3333, inset 0 0 5px #fff; }
+        .light.yellow.active { background-color: #ffcc00; box-shadow: 0 0 20px #ffcc00, inset 0 0 5px #fff; }
+        .light.green.active { background-color: #00cc44; box-shadow: 0 0 20px #00cc44, inset 0 0 5px #fff; }
+        
+        .logs { background: #2c3e50; color: #ecf0f1; padding: 15px; width: 95%; margin: 25px auto 0 auto; height: 150px; overflow-y: auto; border-radius: 8px; text-align: left; font-family: monospace; font-size: 13px; }
+        button { padding: 12px 30px; background-color: #2ecc71; color: white; border: none; font-size: 16px; font-weight: bold; cursor: pointer; border-radius: 5px; }
+        button:hover { background-color: #27ae60; }
+
+        /* Comparison Panel Style */
+        .comparison-panel {
+            margin-top: 25px;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            text-align: left;
+        }
+        .comparison-panel h2 { margin-top: 0; font-size: 20px; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 10px;}
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-top: 15px;}
+        .stat-card { background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px; border-left: 5px solid #2ecc71; }
+        .stat-card.fixed-card { border-left-color: #e74c3c; }
+        .stat-card.imp-card { border-left-color: #f1c40f; }
+        .stat-card p { margin: 5px 0 0 0; font-size: 24px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🚦 Java-Driven Queuing Traffic Simulation</h1>
+
+    <div class="settings-panel">
+        <div class="control-group">
+            <label>Left Lambda (λL): <span id="lambdaLeftDisplay">0.25</span></label>
+            <input type="range" id="lambdaLeftSlider" min="0.01" max="0.44" step="0.01" value="0.25" oninput="updateLambdaDisplay('Left', this.value)">
+        </div>
+        <div class="control-group">
+            <label>Right Lambda (λR): <span id="lambdaRightDisplay">0.25</span></label>
+            <input type="range" id="lambdaRightSlider" min="0.01" max="0.44" step="0.01" value="0.25" oninput="updateLambdaDisplay('Right', this.value)">
+        </div>
+        <button onclick="startJavaSimulation()">Start Simulation</button>
+    </div>
+
+    <h3 id="env-info">Click start to initialize.</h3>
+
+    <div class="main-dashboard">
+        <!-- Dynamic System -->
+        <div class="sim-section">
+            <h2>Dynamic Simulation</h2>
+            <div class="dashboard">
+                <div>
+                    <h4>LEFT LANE</h4>
+                    <div class="traffic-light-box">
+                        <div class="light red" id="leftRed"></div>
+                        <div class="light yellow" id="leftYellow"></div>
+                        <div class="light green" id="leftGreen"></div>
+                    </div>
+                    <div>Queue: <span id="leftQ" style="font-weight:bold;">0</span> / <span id="leftThres">0</span></div>
+                </div>
+                <div>
+                    <h4>RIGHT LANE</h4>
+                    <div class="traffic-light-box">
+                        <div class="light red" id="rightRed"></div>
+                        <div class="light yellow" id="rightYellow"></div>
+                        <div class="light green" id="rightGreen"></div>
+                    </div>
+                    <div>Queue: <span id="rightQ" style="font-weight:bold;">0</span> / <span id="rightThres">0</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Fixed-Time System (No lights visual needed) -->
+        <div class="sim-section">
+            <h2>Fixed-Time Simulation (14s)</h2>
+            <div style="margin-top: 40px; font-size: 16px; text-align: left; padding: 20px; line-height: 2;">
+                <div style="background: #f1f2f6; padding: 12px; border-radius: 8px; margin-bottom: 10px;">
+                    <b>Left Lane Queue:</b> <span id="fixedLeftQ" style="font-weight:bold; float: right; color:#e74c3c;">0</span>
+                </div>
+                <div style="background: #f1f2f6; padding: 12px; border-radius: 8px;">
+                    <b>Right Lane Queue:</b> <span id="fixedRightQ" style="font-weight:bold; float: right; color:#e74c3c;">0</span>
+                </div>
+                <p style="font-size: 12px; color: #7f8c8d; margin-top: 15px; text-align: center;">* Light switches automatically every 14 seconds.</p>
+            </div>
+        </div>
+    </div>
+
+    <h4>Live Logs:</h4>
+    <div class="logs" id="logBox"></div>
+
+    <!-- Comparison Dashboard Panel (Separated at the Bottom) -->
+    <div class="comparison-panel">
+        <h2>📊 Performance Comparison</h2>
+        <div class="grid">
+            <div class="stat-card">
+                <small>Dynamic Avg Wait Time</small>
+                <p id="dynAvgWaitDisplay">0.00s</p>
+            </div>
+            <div class="stat-card fixed-card">
+                <small>Fixed-Time Avg Wait Time</small>
+                <p id="fixAvgWaitDisplay">0.00s</p>
+            </div>
+            <div class="stat-card imp-card">
+                <small>Dynamic Improvement (%)</small>
+                <p id="improvementDisplay">0.00%</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let simInterval;
+
+    function updateLambdaDisplay(lane, value) {
+        document.getElementById(`lambda${lane}Display`).innerText = value;
+    }
+
+    function setLightUI(lane, color) {
+        document.getElementById(lane + 'Red').className = 'light red';
+        document.getElementById(lane + 'Yellow').className = 'light yellow';
+        document.getElementById(lane + 'Green').className = 'light green';
+        if(color === 'RED') document.getElementById(lane + 'Red').classList.add('active');
+        if(color === 'YELLOW') document.getElementById(lane + 'Yellow').classList.add('active');
+        if(color === 'GREEN') document.getElementById(lane + 'Green').classList.add('active');
+    }
+
+    function startJavaSimulation() {
+        clearInterval(simInterval);
+        const lL = document.getElementById('lambdaLeftSlider').value;
+        const lR = document.getElementById('lambdaRightSlider').value;
+        
+        document.getElementById('logBox').innerHTML = "Initializing...<br>";
+
+        // Reset display values
+        document.getElementById('dynAvgWaitDisplay').innerText = "0.00s";
+        document.getElementById('fixAvgWaitDisplay').innerText = "0.00s";
+        document.getElementById('improvementDisplay').innerText = "0.00%";
+
+        fetch(`/api/start?lLeft=${lL}&lRight=${lR}`)
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('env-info').innerHTML = `Left Lambda: <b>${data.lambdaLeft.toFixed(2)}</b> | Right Lambda: <b>${data.lambdaRight.toFixed(2)}</b>`;
+                document.getElementById('leftThres').innerText = data.thresholdLeft;
+                document.getElementById('rightThres').innerText = data.thresholdRight;
+
+                simInterval = setInterval(() => {
+                    fetch('/api/tick')
+                        .then(res => res.json())
+                        .then(status => {
+                            if (status.log === "STOPPED") {
+                                clearInterval(simInterval);
+                                // Final display updates
+                                updatePerformanceMetrics(status);
+                                return;
+                            }
+                            
+                            // Dynamic UI update
+                            document.getElementById('leftQ').innerText = status.leftQ;
+                            document.getElementById('rightQ').innerText = status.rightQ;
+                            setLightUI('left', status.leftLight);
+                            setLightUI('right', status.rightLight);
+                            
+                            // Fixed UI update
+                            document.getElementById('fixedLeftQ').innerText = status.fixedLeftQ;
+                            document.getElementById('fixedRightQ').innerText = status.fixedRightQ;
+
+                            // Realtime Wait Time Analytics Panel Update
+                            updatePerformanceMetrics(status);
+
+                            const box = document.getElementById('logBox');
+                            box.innerHTML += status.log + "<br>";
+                            box.scrollTop = box.scrollHeight;
+                        });
+                }, 1000);
+            });
+    }
+
+    function updatePerformanceMetrics(status) {
+        if (status.dynamicAvgWait !== undefined) {
+            document.getElementById('dynAvgWaitDisplay').innerText = status.dynamicAvgWait.toFixed(2) + "s";
+        }
+        if (status.fixedAvgWait !== undefined) {
+            document.getElementById('fixAvgWaitDisplay').innerText = status.fixedAvgWait.toFixed(2) + "s";
+        }
+        if (status.improvement !== undefined) {
+            // Display positive percentage if Dynamic is better, else show 0%
+            const imp = status.improvement;
+            document.getElementById('improvementDisplay').innerText = (imp > 0 ? imp.toFixed(1) : "0.0") + "%";
+        }
+    }
+</script>
+</body>
+</html>
